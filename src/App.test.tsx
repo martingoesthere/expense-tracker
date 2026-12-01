@@ -411,4 +411,80 @@ describe("App", () => {
       title: "Groceries",
     });
   });
+
+  // 🔍 ET-104: search
+
+  it("finds an expense by part of its title", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Search expenses"), "bus");
+
+    expect(screen.getByText("Bus ticket")).toBeInTheDocument();
+    expect(screen.queryByText("Groceries")).not.toBeInTheDocument();
+    expect(screen.getByText("Showing 1 expense")).toBeInTheDocument();
+  });
+
+  it("ignores upper and lower case when searching", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Search expenses"), "GROCERIES");
+
+    expect(screen.getByText("Groceries")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1 expense")).toBeInTheDocument();
+  });
+
+  it("ignores extra spaces around the search text", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Search expenses"), "  movie  ");
+
+    expect(screen.getByText("Movie night")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1 expense")).toBeInTheDocument();
+  });
+
+  it("searches and filters by category at the same time", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Search expenses"), "e");
+    expect(screen.getByText("Showing 4 expenses")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "fun" }));
+
+    expect(screen.getByText("Movie night")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1 expense")).toBeInTheDocument();
+  });
+
+  it("shows a message when nothing matches the search", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Search expenses"), "xyz");
+
+    expect(screen.getByText('No expenses match "xyz".')).toBeInTheDocument();
+    expect(getSummary().getByText("$0.00")).toBeInTheDocument();
+  });
+
+  it("updates the total to match the search", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Search expenses"), "shoes");
+
+    expect(getSummary().getByText("$80.00")).toBeInTheDocument();
+  });
+
+  it("clears the search with the clear button", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText("Search expenses"), "bus");
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+
+    expect(screen.getByLabelText("Search expenses")).toHaveValue("");
+    expect(screen.getByText("Showing 4 expenses")).toBeInTheDocument();
+  });
 });

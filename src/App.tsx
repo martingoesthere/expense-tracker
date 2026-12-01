@@ -4,7 +4,7 @@ import { ExpenseForm } from "./components/ExpenseForm";
 import { ExpenseList } from "./components/ExpenseList";
 import { ExpenseSummary } from "./components/ExpenseSummary";
 import { ExpenseSorting } from "./components/ExpenseSorting";
-import { SearchItem } from "./components/SearchItem";
+import { SearchInput } from "./components/SearchInput";
 import type {
   CategoryFilterValue,
   Expense,
@@ -45,34 +45,36 @@ const sampleExpenses: Expense[] = [
 ];
 
 function App() {
-  // 💾 LOAD once when the app opens
+  // 💾 LOAD once when the app opens (samples on the very first visit)
   const [expenses, setExpenses] = useState<Expense[]>(() =>
     loadExpenses(sampleExpenses),
   );
   const [selectedCategory, setSelectedCategory] =
     useState<CategoryFilterValue>("all");
+  const [searchText, setSearchText] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // 🔍 NEW: State to hold the current search text
-  const [searchTerm, setSearchTerm] = useState("");
-
-  // 💾 SAVE every time expenses change
+  // 💾 SAVE every time expenses change (add, edit or delete)
   useEffect(() => {
     saveExpenses(expenses);
   }, [expenses]);
 
   const isShowingAll = selectedCategory === "all";
+  const cleanSearch = searchText.trim().toLowerCase();
+  const isSearching = cleanSearch !== "";
 
-  // 1. Filter by category first
-  const categoryFiltered = isShowingAll
+  // 1. Filter by category
+  const categoryExpenses = isShowingAll
     ? expenses
     : expenses.filter((expense) => expense.category === selectedCategory);
 
-  // 2. Filter by search term (case-insensitive match on the title)
-  const visibleExpenses = categoryFiltered.filter((expense) =>
-    expense.title.toLowerCase().includes(searchTerm.toLowerCase()),
-  );
+  // 2. Filter by search text (ignores upper/lower case and extra spaces)
+  const visibleExpenses = isSearching
+    ? categoryExpenses.filter((expense) =>
+        expense.title.toLowerCase().includes(cleanSearch),
+      )
+    : categoryExpenses;
 
   // 3. Sort a COPY of the filtered results (never sort state directly)
   const sortedExpenses = [...visibleExpenses].sort((a, b) => {
@@ -85,14 +87,15 @@ function App() {
         return b.amount - a.amount;
       case "lowest":
         return a.amount - b.amount;
-      default:
-        return 0;
     }
   });
 
-  const emptyMessage = isShowingAll
-    ? "No expenses yet. Add your first one!"
-    : `No ${selectedCategory} expenses yet.`;
+  let emptyMessage = "No expenses yet. Add your first one!";
+  if (isSearching) {
+    emptyMessage = `No expenses match "${searchText.trim()}".`;
+  } else if (!isShowingAll) {
+    emptyMessage = `No ${selectedCategory} expenses yet.`;
+  }
 
   const summaryTitle = isShowingAll
     ? "Total spent"
@@ -103,6 +106,7 @@ function App() {
       ...newExpense,
       id: crypto.randomUUID(),
     };
+
     setExpenses((previousExpenses) => [expense, ...previousExpenses]);
   }
 
@@ -129,7 +133,7 @@ function App() {
           Expense Tracker
         </h1>
 
-        {/* The total doesn't care about order, so it uses the unsorted list */}
+        {/* The total matches what is shown, but doesn't care about order */}
         <ExpenseSummary expenses={visibleExpenses} title={summaryTitle} />
 
         <div className="mb-6">
@@ -137,15 +141,14 @@ function App() {
         </div>
 
         <div className="mb-4">
+          <SearchInput value={searchText} onChange={setSearchText} />
+        </div>
+
+        <div className="mb-4">
           <CategoryFilter
             selected={selectedCategory}
             onChange={setSelectedCategory}
           />
-        </div>
-
-        {/* 🔍 NEW: Search bar passes its typed value up to App via setSearchTerm */}
-        <div className="mb-4">
-          <SearchItem onSearch={setSearchTerm} />
         </div>
 
         <div className="mb-6">
