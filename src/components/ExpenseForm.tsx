@@ -41,6 +41,11 @@ export function ExpenseForm({
       return;
     }
 
+    if (trimmedTitle.length > 40) {
+      setError("Title longer than 40 characters.");
+      return;
+    }
+
     if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
       setError("Please enter an amount greater than 0.");
       return;
@@ -86,11 +91,16 @@ export function ExpenseForm({
         >
           Title
         </label>
+        <span>{title.length}/40</span>
         <input
+          maxLength={40}
+          autoComplete="off"
           id={`${id}-title`}
           type="text"
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => {
+            setTitle(event.target.value);
+          }}
           className={inputClass}
         />
       </div>
