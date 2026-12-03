@@ -45,7 +45,6 @@ const sampleExpenses: Expense[] = [
 ];
 
 function App() {
-  // 💾 LOAD once when the app opens (samples on the very first visit)
   const [expenses, setExpenses] = useState<Expense[]>(() =>
     loadExpenses(sampleExpenses),
   );
@@ -55,7 +54,9 @@ function App() {
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // 💾 SAVE every time expenses change (add, edit or delete)
+  // ✅ NEW: Store the actually deleted expense here to allow restoration
+  const [deletedExpense, setDeletedExpense] = useState<Expense | null>(null);
+
   useEffect(() => {
     saveExpenses(expenses);
   }, [expenses]);
@@ -64,19 +65,16 @@ function App() {
   const cleanSearch = searchText.trim().toLowerCase();
   const isSearching = cleanSearch !== "";
 
-  // 1. Filter by category
   const categoryExpenses = isShowingAll
     ? expenses
     : expenses.filter((expense) => expense.category === selectedCategory);
 
-  // 2. Filter by search text (ignores upper/lower case and extra spaces)
   const visibleExpenses = isSearching
     ? categoryExpenses.filter((expense) =>
         expense.title.toLowerCase().includes(cleanSearch),
       )
     : categoryExpenses;
 
-  // 3. Sort a COPY of the filtered results (never sort state directly)
   const sortedExpenses = [...visibleExpenses].sort((a, b) => {
     switch (sortBy) {
       case "newest":
@@ -106,7 +104,6 @@ function App() {
       ...newExpense,
       id: crypto.randomUUID(),
     };
-
     setExpenses((previousExpenses) => [expense, ...previousExpenses]);
   }
 
@@ -119,11 +116,26 @@ function App() {
     setEditingId(null);
   }
 
+  // ✅ FIXED: Properly capture the deleted item and clear any previous undo state
   function handleDeleteExpense(id: string) {
+    const expenseToRemove = expenses.find((exp) => exp.id === id);
+
     setExpenses((previousExpenses) =>
       previousExpenses.filter((expense) => expense.id !== id),
     );
     setEditingId((currentId) => (currentId === id ? null : currentId));
+
+    if (expenseToRemove) {
+      setDeletedExpense(expenseToRemove); // Save it for potential undo
+    }
+  }
+
+  // ✅ NEW: Function to actually restore the deleted expense
+  function handleUndoDelete() {
+    if (deletedExpense) {
+      setExpenses((prev) => [deletedExpense, ...prev]);
+      setDeletedExpense(null); // Clear it after undoing
+    }
   }
 
   return (
@@ -133,8 +145,20 @@ function App() {
           Expense Tracker
         </h1>
 
-        {/* The total matches what is shown, but doesn't care about order */}
         <ExpenseSummary expenses={visibleExpenses} title={summaryTitle} />
+
+        {/* ✅ NEW: Show an Undo button if an expense was just deleted */}
+        {deletedExpense && (
+          <div className="mb-4 flex items-center justify-between rounded bg-blue-100 p-3 text-blue-800">
+            <span>Deleted "{deletedExpense.title}".</span>
+            <button
+              onClick={handleUndoDelete}
+              className="rounded bg-blue-600 px-3 py-1 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              Undo
+            </button>
+          </div>
+        )}
 
         <div className="mb-6">
           <ExpenseForm onSubmit={handleAddExpense} />
