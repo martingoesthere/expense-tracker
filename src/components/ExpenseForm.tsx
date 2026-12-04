@@ -1,6 +1,9 @@
 import { useId, useState, type FormEvent } from "react";
 import { CATEGORIES, type Category, type NewExpense } from "../types/expense";
 
+const MAX_TITLE_LENGTH = 40;
+const MAX_AMOUNT = 10000;
+
 interface ExpenseFormProps {
   onSubmit: (expense: NewExpense) => void;
   initialValues?: NewExpense;
@@ -41,13 +44,20 @@ export function ExpenseForm({
       return;
     }
 
-    if (trimmedTitle.length > 40) {
-      setError("Title longer than 40 characters.");
+    if (trimmedTitle.length > MAX_TITLE_LENGTH) {
+      setError(`Title can't be longer than ${MAX_TITLE_LENGTH} characters.`);
       return;
     }
 
     if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
       setError("Please enter an amount greater than 0.");
+      return;
+    }
+
+    if (parsedAmount > MAX_AMOUNT) {
+      setError(
+        `Amount can't be more than $${MAX_AMOUNT.toLocaleString("en-US")}.`,
+      );
       return;
     }
 
@@ -85,22 +95,24 @@ export function ExpenseForm({
       </h2>
 
       <div>
-        <label
-          htmlFor={`${id}-title`}
-          className="mb-1 block text-sm font-medium text-slate-700"
-        >
-          Title
-        </label>
-        <span>{title.length}/40</span>
+        <div className="mb-1 flex items-center justify-between">
+          <label
+            htmlFor={`${id}-title`}
+            className="block text-sm font-medium text-slate-700"
+          >
+            Title
+          </label>
+          <span className="text-xs text-slate-500">
+            {title.length} / {MAX_TITLE_LENGTH}
+          </span>
+        </div>
         <input
-          maxLength={40}
-          autoComplete="off"
           id={`${id}-title`}
           type="text"
+          maxLength={MAX_TITLE_LENGTH}
+          autoComplete="off"
           value={title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-          }}
+          onChange={(event) => setTitle(event.target.value)}
           className={inputClass}
         />
       </div>

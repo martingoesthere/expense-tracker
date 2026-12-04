@@ -181,4 +181,83 @@ describe("ExpenseForm", () => {
     expect(screen.getAllByLabelText("Title")).toHaveLength(2);
     expect(firstTitle).not.toBe(secondTitle);
   });
+
+  // 📏 ET-106: limits
+
+  it("shows a character counter for the title", async () => {
+    const user = userEvent.setup();
+    render(<ExpenseForm onSubmit={vi.fn()} />);
+
+    expect(screen.getByText("0 / 40")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Title"), "Pizza");
+
+    expect(screen.getByText("5 / 40")).toBeInTheDocument();
+  });
+
+  it("does not let the user type more than 40 characters", async () => {
+    const user = userEvent.setup();
+    render(<ExpenseForm onSubmit={vi.fn()} />);
+
+    await user.type(screen.getByLabelText("Title"), "a".repeat(41));
+
+    expect(screen.getByLabelText("Title")).toHaveValue("a".repeat(40));
+  });
+
+  it("accepts a title of exactly 40 characters", async () => {
+    const user = userEvent.setup();
+    const handleSubmit = vi.fn();
+    render(<ExpenseForm onSubmit={handleSubmit} />);
+
+    await fillForm(user, { ...validValues, title: "a".repeat(40) });
+    await user.click(screen.getByRole("button", { name: "Add expense" }));
+
+    expect(handleSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects an old title that is longer than 40 characters when editing", async () => {
+    const user = userEvent.setup();
+    const handleSubmit = vi.fn();
+    render(
+      <ExpenseForm
+        onSubmit={handleSubmit}
+        initialValues={{ ...existingExpense, title: "a".repeat(41) }}
+        submitLabel="Save"
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Title can't be longer than 40 characters.",
+    );
+    expect(handleSubmit).not.toHaveBeenCalled();
+  });
+
+  it("rejects an amount over $10,000", async () => {
+    const user = userEvent.setup();
+    const handleSubmit = vi.fn();
+    render(<ExpenseForm onSubmit={handleSubmit} />);
+
+    await fillForm(user, { ...validValues, amount: "10001" });
+    await user.click(screen.getByRole("button", { name: "Add expense" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Amount can't be more than $10,000.",
+    );
+    expect(handleSubmit).not.toHaveBeenCalled();
+  });
+
+  it("accepts an amount of exactly $10,000", async () => {
+    const user = userEvent.setup();
+    const handleSubmit = vi.fn();
+    render(<ExpenseForm onSubmit={handleSubmit} />);
+
+    await fillForm(user, { ...validValues, amount: "10000" });
+    await user.click(screen.getByRole("button", { name: "Add expense" }));
+
+    expect(handleSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 10000 }),
+    );
+  });
 });
